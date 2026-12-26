@@ -14,7 +14,6 @@ export interface WikiEntry {
 export interface WikiCategoryNode {
     path: string;
     title: string;
-    order: number;
     href: string | null;
     items: WikiEntry[];
     children: WikiCategoryNode[];
@@ -142,7 +141,6 @@ export async function getWikiCategoryTree(
             return {
                 path: category.path,
                 title: category.title,
-                order: category.order,
                 href: hasHomepage ? `/${categoryId}/` : null,
                 items,
                 children,

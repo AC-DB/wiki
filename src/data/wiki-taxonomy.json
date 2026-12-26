@@ -3,23 +3,19 @@
     {
       "path": "postgraduate-exam",
       "title": "考研真题",
-      "order": 10,
       "children": [
         {
           "path": "mathematics",
           "title": "考研数学",
-          "order": 10,
           "children": [
             {
               "path": "2025",
               "title": "2025 年",
-              "order": 10,
               "children": []
             },
             {
               "path": "2026",
               "title": "2026 年",
-              "order": 20,
               "children": []
             }
           ]
@@ -27,7 +23,6 @@
         {
           "path": "politics",
           "title": "考研政治",
-          "order": 20,
           "children": []
         }
       ]
@@ -35,16 +30,48 @@
     {
       "path": "gaokao-exam",
       "title": "高考真题测试",
-      "order": 20,
       "children": []
     }
   ],
   "books": [
     {
-      "path": "computer-science",
-      "title": "计算机教材",
-      "order": 10,
-      "children": []
+      "path": "programming-languages",
+      "title": "程序设计语言-TP312",
+      "children": [
+        {
+          "path": "c",
+          "title": "C 语言-TP312C",
+          "children": [
+            {
+              "path": "c-primer-plus-6e-zh",
+              "title": "C Primer Plus(第6版·中文版)",
+              "children": []
+            }
+          ]
+        },
+        {
+          "path": "cpp",
+          "title": "C++ 语言-TP312C++",
+          "children": [
+            {
+              "path": "cpp-primer-plus-6e-zh",
+              "title": "C++ Primer Plus(第6版·中文版)",
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "data-processing",
+      "title": "数据处理-TP274",
+      "children": [
+        {
+          "path": "designing-data-intensive-applications-2e",
+          "title": "Designing Data-Intensive Applications(第2版)",
+          "children": []
+        }
+      ]
     }
   ]
 }

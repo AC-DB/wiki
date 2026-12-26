@@ -25,9 +25,10 @@ const categories =
 	section === null ? [] : await getWikiCategoryTree(section);
 
 // 根部分类只显示可见项，并按 order 排序
-const visibleCategories = [...categories]
-	.filter((category) => category.visible)
-	.sort((a, b) => a.order - b.order);
+// 只过滤不可见项，保留 wiki-taxonomy.json 中的数组顺序
+const visibleCategories = categories.filter(
+	(category) => category.visible
+);
 
 const isSectionHome =
 	section !== null &&

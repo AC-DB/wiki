@@ -5,7 +5,6 @@ export type WikiSection = 'articles' | 'books';
 export interface WikiCategory {
 	path: string;
 	title: string;
-	order: number;
 	children: WikiCategory[];
 }
 

@@ -24,13 +24,13 @@ const rootCategories =
 	providedCategories ?? (await getWikiCategoryTree(section));
 
 // 每张卡片最多展示 4 个子分类，其余合并为 +N
-const cards = [...rootCategories]
+const cards = rootCategories
 	.filter((category) => category.visible)
-	.sort((a, b) => a.order - b.order)
 	.map((category) => {
-		const visibleChildren = category.children
-			.filter((child) => child.visible)
-			.sort((a, b) => a.order - b.order);
+		// children 的 JSON 顺序就是最终显示顺序
+		const visibleChildren = category.children.filter(
+			(child) => child.visible
+		);
 
 		return {
 			category,
