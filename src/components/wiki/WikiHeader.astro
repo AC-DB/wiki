@@ -1,0 +1,185 @@
+---
+import Search from '@astrojs/starlight/components/Search.astro';
+import SiteTitle from '@astrojs/starlight/components/SiteTitle.astro';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+
+// 顶栏的三个主导航入口
+const navigation = [
+	{ label: '文章', href: '/articles/' },
+	{ label: '书籍', href: '/books/' },
+	{ label: '分类', href: '/categories/' },
+];
+
+// 当前网址，用来判断哪个入口处于激活状态
+const pathname = Astro.url.pathname;
+
+function isActive(href: string): boolean {
+	// 同时兼容结尾有斜杠和没有斜杠的地址
+	return pathname === href || pathname.startsWith(href);
+}
+---
+
+<div class="header">
+	<div class="title-wrapper">
+		<SiteTitle />
+	</div>
+
+	<!-- 桌面端主导航 -->
+	<nav class="primary-nav" aria-label="主导航">
+		{
+			navigation.map((item) => (
+				<a
+					href={item.href}
+					class:list={{ active: isActive(item.href) }}
+					aria-current={isActive(item.href) ? 'page' : undefined}
+				>
+					{item.label}
+				</a>
+			))
+		}
+	</nav>
+
+	<!-- 保留 Starlight 内置搜索 -->
+	<div class="search-wrapper">
+		<Search />
+	</div>
+
+	<!-- 保留 Starlight 主题切换 -->
+	<div class="right-group">
+		<ThemeSelect />
+	</div>
+
+	<!-- 窄屏导航，点击后展开 -->
+	<details class="mobile-nav">
+		<summary>导航</summary>
+
+		<nav aria-label="移动端主导航">
+			{
+				navigation.map((item) => (
+					<a
+						href={item.href}
+						class:list={{ active: isActive(item.href) }}
+						aria-current={isActive(item.href) ? 'page' : undefined}
+					>
+						{item.label}
+					</a>
+				))
+			}
+		</nav>
+	</details>
+</div>
+
+<style>
+	.header {
+		display: flex;
+		align-items: center;
+		gap: var(--sl-nav-gap);
+		height: 100%;
+	}
+
+	/* 防止长站名挤压导航和搜索框 */
+	.title-wrapper {
+		min-width: 0;
+		overflow: clip;
+		padding: 0.25rem;
+		margin: -0.25rem;
+	}
+
+	.primary-nav {
+		display: flex;
+		align-items: center;
+		gap: 1.25rem;
+		flex-shrink: 0;
+	}
+
+	.primary-nav a {
+		padding-block: 0.5rem;
+		color: var(--sl-color-gray-2);
+		font-weight: 600;
+		text-decoration: none;
+		border-bottom: 2px solid transparent;
+	}
+
+	.primary-nav a:hover,
+	.primary-nav a.active {
+		color: var(--sl-color-text-accent);
+		border-bottom-color: currentColor;
+	}
+
+	/* 让搜索框占据顶栏剩余空间 */
+	.search-wrapper {
+		display: flex;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.right-group {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		flex-shrink: 0;
+	}
+
+	/* 窄屏菜单默认隐藏 */
+	.mobile-nav {
+		display: none;
+		position: relative;
+		flex-shrink: 0;
+	}
+
+	.mobile-nav summary {
+		cursor: pointer;
+		padding: 0.4rem 0.65rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.4rem;
+		color: var(--sl-color-white);
+		list-style: none;
+	}
+
+	.mobile-nav nav {
+		position: absolute;
+		top: calc(100% + 0.5rem);
+		right: 0;
+		z-index: 20;
+		display: grid;
+		min-width: 9rem;
+		padding: 0.5rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.6rem;
+		background: var(--sl-color-bg-nav);
+		box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.18);
+	}
+
+	.mobile-nav nav a {
+		padding: 0.55rem 0.75rem;
+		border-radius: 0.35rem;
+		color: var(--sl-color-white);
+		text-decoration: none;
+	}
+
+	.mobile-nav nav a:hover,
+	.mobile-nav nav a.active {
+		background: var(--sl-color-gray-6);
+		color: var(--sl-color-text-accent);
+	}
+
+	/* 窄屏隐藏桌面导航，显示折叠菜单 */
+	@media (max-width: 56rem) {
+		.primary-nav {
+			display: none;
+		}
+
+		.mobile-nav {
+			display: block;
+		}
+	}
+
+	@media print {
+		.primary-nav,
+		.search-wrapper,
+		.right-group,
+		.mobile-nav {
+			display: none !important;
+		}
+	}
+</style>

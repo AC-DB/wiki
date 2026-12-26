@@ -1,0 +1,145 @@
+---
+import MobileMenuFooter from '@astrojs/starlight/components/MobileMenuFooter.astro';
+import WikiSidebarBranch from './WikiSidebarBranch.astro';
+import { getWikiCategoryTree } from '../../lib/wiki/content-tree';
+import type { WikiSection } from '../../lib/wiki/taxonomy';
+
+const pathname = Astro.url.pathname;
+
+// 根据当前网址判断所属板块
+function getSection(): WikiSection | null {
+	if (pathname === '/articles' || pathname.startsWith('/articles/')) {
+		return 'articles';
+	}
+
+	if (pathname === '/books' || pathname.startsWith('/books/')) {
+		return 'books';
+	}
+
+	return null;
+}
+
+const section = getSection();
+
+// 只加载当前板块的分类树
+const categories =
+	section === null ? [] : await getWikiCategoryTree(section);
+
+// 根部分类只显示可见项，并按 order 排序
+const visibleCategories = [...categories]
+	.filter((category) => category.visible)
+	.sort((a, b) => a.order - b.order);
+
+const isSectionHome =
+	section !== null &&
+	pathname.replace(/\/+$/, '') === `/${section}`;
+
+const homeLabel = section === 'books' ? '书籍首页' : '文章首页';
+const sidebarLabel = section === 'books' ? '书籍分类导航' : '文章分类导航';
+---
+
+{
+	section !== null && (
+		<nav class="wiki-sidebar" aria-label={sidebarLabel}>
+			<a
+				class:list={['wiki-home', { active: isSectionHome }]}
+				href={`/${section}/`}
+				aria-current={isSectionHome ? 'page' : undefined}
+			>
+				{homeLabel}
+			</a>
+
+			<ul class="wiki-root">
+				{visibleCategories.map((category) => (
+					<WikiSidebarBranch
+						node={category}
+						section={section}
+						parentKey=""
+					/>
+				))}
+			</ul>
+		</nav>
+	)
+}
+
+<!-- 保留 Starlight 移动端菜单底部的主题等工具 -->
+<div class="wiki-mobile-footer">
+	<MobileMenuFooter />
+</div>
+
+<script>
+	// 点击分类名称按钮或箭头时，只改变当前分支的展开状态
+	document.addEventListener('click', (event) => {
+		if (!(event.target instanceof Element)) return;
+
+		// button 实际是按钮元素
+		const button = event.target.closest<HTMLButtonElement>(
+			'[data-wiki-toggle]'
+		);
+		if (!button) return;
+
+		// branch 是 HTMLElement，因此可以使用 dataset
+		const branch = button.closest<HTMLElement>('.wiki-branch');
+		if (!branch) return;
+
+		// content 是 HTMLElement，因此可以使用 hidden
+		const content = branch.querySelector<HTMLElement>(
+			':scope > .wiki-children'
+		);
+		if (!content) return;
+
+		// content.hidden 为 true 时表示下一步要展开
+		const willOpen = content.hidden;
+
+		content.hidden = !willOpen;
+		branch.dataset.open = String(willOpen);
+
+		// 同一分类行的名称按钮和箭头同步 aria-expanded
+		branch
+			.querySelectorAll(':scope > .wiki-row [data-wiki-toggle]')
+			.forEach((toggle) => {
+				toggle.setAttribute('aria-expanded', String(willOpen));
+			});
+	});
+</script>
+
+<style>
+	.wiki-sidebar {
+		padding-block: 0.5rem 1rem;
+	}
+
+	.wiki-home {
+		display: block;
+		padding: 0.5rem 0.6rem;
+		border-radius: 0.35rem;
+		color: var(--sl-color-white);
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.wiki-home:hover {
+		background: var(--sl-color-gray-6);
+	}
+
+	.wiki-home.active {
+		color: var(--sl-color-text-invert);
+		background: var(--sl-color-text-accent);
+	}
+
+	.wiki-root {
+		list-style: none;
+		margin: 0.75rem 0 0;
+		padding: 0;
+	}
+
+	.wiki-mobile-footer {
+		padding-top: 1rem;
+	}
+
+	/* 桌面端不显示移动菜单专用页脚 */
+	@media (min-width: 50rem) {
+		.wiki-mobile-footer {
+			display: none;
+		}
+	}
+</style>

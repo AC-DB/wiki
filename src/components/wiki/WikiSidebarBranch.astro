@@ -1,0 +1,263 @@
+---
+import type { WikiCategoryNode } from '../../lib/wiki/content-tree';
+import type { WikiSection } from '../../lib/wiki/taxonomy';
+
+interface Props {
+	node: WikiCategoryNode;
+	section: WikiSection;
+	parentKey: string;
+}
+
+const { node, section, parentKey } = Astro.props;
+
+// 当前页面地址，用于激活状态和自动展开
+const pathname = Astro.url.pathname;
+
+function normalizePath(value: string): string {
+	// 统一去掉结尾斜杠，/articles 和 /articles/ 视为同一路径
+	return value.length > 1 ? value.replace(/\/+$/, '') : value;
+}
+
+const currentPath = normalizePath(pathname);
+
+function isCurrent(href: string): boolean {
+	return normalizePath(href) === currentPath;
+}
+
+function containsCurrent(category: WikiCategoryNode): boolean {
+	// 分类自己有首页且当前就在该首页
+	if (category.href && isCurrent(category.href)) return true;
+
+	// 当前页面是该分类的直接内容
+	if (category.items.some((item) => isCurrent(item.href))) return true;
+
+	// 当前页面位于某个子分类中
+	return category.children.some(containsCurrent);
+}
+
+// 当前页面所在路径全部默认展开
+const branchContainsCurrent = containsCurrent(node);
+
+// 子分类和直属文章放在一起，按 order 排序
+const children = [
+	...node.children
+		.filter((child) => child.visible)
+		.map((child) => ({
+			kind: 'category' as const,
+			order: child.order,
+			child,
+		})),
+	...node.items.map((item) => ({
+		kind: 'item' as const,
+		order: item.order,
+		item,
+	})),
+].sort((a, b) => {
+	if (a.order !== b.order) return a.order - b.order;
+
+	// order 相同时，分类放在文章前面
+	return a.kind === b.kind ? 0 : a.kind === 'category' ? -1 : 1;
+});
+
+const hasChildren = children.length > 0;
+
+// 生成稳定的折叠区域 id
+const branchKey = parentKey
+	? `${parentKey}/${node.path}`
+	: node.path;
+const childrenId = `wiki-children-${section}-${branchKey.replace(
+	/[^a-zA-Z0-9_-]/g,
+	'-'
+)}`;
+---
+
+<li
+	class="wiki-branch"
+	data-wiki-branch
+	data-open={String(branchContainsCurrent)}
+>
+	<div class="wiki-row">
+		{
+			node.href ? (
+				<a
+					class="wiki-node-link"
+					href={node.href}
+					aria-current={isCurrent(node.href) ? 'page' : undefined}
+				>
+					{node.title}
+				</a>
+			) : (
+				<button
+					class="wiki-label-button"
+					type="button"
+					data-wiki-toggle
+					aria-expanded={branchContainsCurrent}
+				>
+					{node.title}
+				</button>
+			)
+		}
+
+		{
+			hasChildren && (
+				<button
+					class="wiki-caret"
+					type="button"
+					data-wiki-toggle
+					aria-expanded={branchContainsCurrent}
+					aria-controls={childrenId}
+					aria-label={`展开或折叠${node.title}`}
+				>
+					<span class="wiki-caret-icon" aria-hidden="true"></span>
+				</button>
+			)
+		}
+	</div>
+
+	{
+		hasChildren && (
+			<div
+				id={childrenId}
+				class="wiki-children"
+				data-wiki-children
+				hidden={!branchContainsCurrent}
+			>
+				<ul>
+					{children.map((child) =>
+						child.kind === 'category' ? (
+							<Astro.self
+								node={child.child}
+								section={section}
+								parentKey={branchKey}
+							/>
+						) : (
+							<li class="wiki-leaf">
+								<a
+									class="wiki-leaf-link"
+									href={child.item.href}
+									aria-current={
+										isCurrent(child.item.href)
+											? 'page'
+											: undefined
+									}
+								>
+									{child.item.title}
+								</a>
+							</li>
+						)
+					)}
+				</ul>
+			</div>
+		)
+	}
+</li>
+
+<style>
+	.wiki-branch {
+		margin-block: 0.15rem;
+	}
+
+	.wiki-row {
+		display: flex;
+		align-items: center;
+		gap: 0.15rem;
+	}
+
+	.wiki-node-link,
+	.wiki-label-button {
+		flex: 1;
+		min-width: 0;
+		padding: 0.38rem 0.5rem;
+		border-radius: 0.3rem;
+		color: var(--sl-color-gray-2);
+		font: inherit;
+		line-height: 1.45;
+		text-align: left;
+		text-decoration: none;
+		overflow-wrap: anywhere;
+	}
+
+	.wiki-label-button {
+		border: 0;
+		background: transparent;
+		cursor: pointer;
+	}
+
+	.wiki-node-link:hover,
+	.wiki-label-button:hover {
+		color: var(--sl-color-white);
+		background: var(--sl-color-gray-6);
+	}
+
+	/* 当前分类首页或当前文章 */
+	[aria-current='page'] {
+		color: var(--sl-color-text-invert);
+		background: var(--sl-color-text-accent);
+		font-weight: 600;
+	}
+
+	/* 箭头始终只负责展开或折叠 */
+	.wiki-caret {
+		display: grid;
+		place-items: center;
+		width: 1.8rem;
+		height: 1.8rem;
+		flex-shrink: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 0.3rem;
+		background: transparent;
+		color: var(--sl-color-gray-3);
+		cursor: pointer;
+	}
+
+	.wiki-caret:hover {
+		color: var(--sl-color-white);
+		background: var(--sl-color-gray-6);
+	}
+
+	.wiki-caret-icon {
+		width: 0.45rem;
+		height: 0.45rem;
+		border-right: 1.5px solid currentColor;
+		border-bottom: 1.5px solid currentColor;
+		transform: rotate(-45deg);
+		transition: transform 0.16s ease;
+	}
+
+	[data-open='true'] > .wiki-row .wiki-caret-icon {
+		transform: rotate(45deg);
+	}
+
+	.wiki-children {
+		margin-left: 0.55rem;
+		padding-left: 0.55rem;
+		border-left: 1px solid var(--sl-color-hairline-light);
+	}
+
+	.wiki-children[hidden] {
+		display: none;
+	}
+
+	.wiki-children ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+
+	.wiki-leaf-link {
+		display: block;
+		padding: 0.36rem 0.5rem;
+		border-radius: 0.3rem;
+		color: var(--sl-color-gray-2);
+		font-size: var(--sl-text-sm);
+		line-height: 1.45;
+		text-decoration: none;
+		overflow-wrap: anywhere;
+	}
+
+	.wiki-leaf-link:hover {
+		color: var(--sl-color-white);
+		background: var(--sl-color-gray-6);
+	}
+</style>

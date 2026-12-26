@@ -1,0 +1,175 @@
+---
+import {
+	getWikiCategoryTree,
+	type WikiCategoryNode,
+} from '../../lib/wiki/content-tree';
+import type { WikiSection } from '../../lib/wiki/taxonomy';
+
+interface Props {
+	section: WikiSection;
+	countUnit: string;
+	emptyText?: string;
+	categories?: WikiCategoryNode[];
+}
+
+const {
+	section,
+	countUnit,
+	emptyText = '暂时没有分类。',
+	categories: providedCategories,
+} = Astro.props;
+
+// 顶层调用时读取真实内容；递归以外的一般复用可直接传入 categories
+const rootCategories =
+	providedCategories ?? (await getWikiCategoryTree(section));
+
+// 每张卡片最多展示 4 个子分类，其余合并为 +N
+const cards = [...rootCategories]
+	.filter((category) => category.visible)
+	.sort((a, b) => a.order - b.order)
+	.map((category) => {
+		const visibleChildren = category.children
+			.filter((child) => child.visible)
+			.sort((a, b) => a.order - b.order);
+
+		return {
+			category,
+			children: visibleChildren.slice(0, 4),
+			hiddenChildCount: Math.max(0, visibleChildren.length - 4),
+		};
+	});
+---
+
+{
+	cards.length === 0 ? (
+		<p>{emptyText}</p>
+	) : (
+		<div class="category-grid">
+			{cards.map(({ category, children, hiddenChildCount }) => (
+				<article class="category-card">
+					<header class="category-card__header">
+						{category.href ? (
+							<a class="category-card__title" href={category.href}>
+								{category.title}
+							</a>
+						) : (
+							<span class="category-card__title">{category.title}</span>
+						)}
+
+						<span class="category-card__count">
+							共 {category.totalCount} {countUnit}
+						</span>
+					</header>
+
+					{children.length > 0 && (
+						<div class="category-card__chips">
+							{children.map((child) =>
+								child.href ? (
+									<a class="category-chip" href={child.href}>
+										{child.title}
+									</a>
+								) : (
+									<span class="category-chip">{child.title}</span>
+								)
+							)}
+
+							{hiddenChildCount > 0 && (
+								<span class="category-chip">
+									+{hiddenChildCount}
+								</span>
+							)}
+						</div>
+					)}
+
+					{category.href && (
+						<a class="category-card__browse" href={category.href}>
+							<span>浏览全部</span>
+							<span aria-hidden="true">→</span>
+						</a>
+					)}
+				</article>
+			))}
+		</div>
+	)
+}
+
+<style>
+	/* 卡片根据屏幕宽度自动决定列数 */
+	.category-grid {
+		display: grid;
+		grid-template-columns: repeat(
+			auto-fit,
+			minmax(min(100%, 17rem), 1fr)
+		);
+		gap: 1rem;
+		margin-block: 1.5rem 2.5rem;
+	}
+
+	.category-card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.9rem;
+		padding: 1rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.75rem;
+		background: var(--sl-color-bg);
+	}
+
+	.category-card__header {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	.category-card__title {
+		font-size: 1.1rem;
+		font-weight: 700;
+		color: var(--sl-color-white);
+		text-decoration: none;
+	}
+
+	a.category-card__title:hover {
+		color: var(--sl-color-text-accent);
+	}
+
+	.category-card__count {
+		flex-shrink: 0;
+		font-size: 0.875rem;
+		color: var(--sl-color-gray-3);
+	}
+
+	.category-card__chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+	}
+
+	.category-chip {
+		padding: 0.25rem 0.65rem;
+		border-radius: 999px;
+		background: var(--sl-color-gray-6);
+		color: var(--sl-color-gray-1);
+		font-size: 0.875rem;
+		text-decoration: none;
+	}
+
+	a.category-chip:hover {
+		color: var(--sl-color-text-accent);
+	}
+
+	.category-card__browse {
+		display: flex;
+		justify-content: space-between;
+		margin-top: auto;
+		padding: 0.55rem 0.75rem;
+		border-radius: 0.45rem;
+		background: var(--sl-color-gray-6);
+		color: var(--sl-color-text-accent);
+		text-decoration: none;
+	}
+
+	.category-card__browse:hover {
+		filter: brightness(0.95);
+	}
+</style>
