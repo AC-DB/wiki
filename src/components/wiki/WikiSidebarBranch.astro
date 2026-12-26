@@ -67,6 +67,8 @@ const childrenId = `wiki-children-${section}-${branchKey.replace(
 <li
 	class="wiki-branch"
 	data-wiki-branch
+	data-wiki-branch-id={`${section}:${branchKey}`}
+	data-contains-current={String(branchContainsCurrent)}
 	data-open={String(branchContainsCurrent)}
 >
 	<div class="wiki-row">

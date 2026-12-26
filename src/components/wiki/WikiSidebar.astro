@@ -1,18 +1,18 @@
 ---
-import WikiSidebarBranch from './WikiSidebarBranch.astro';
-import { getWikiCategoryTree } from '../../lib/wiki/content-tree';
-import type { WikiSection } from '../../lib/wiki/taxonomy';
+import WikiSidebarBranch from "./WikiSidebarBranch.astro";
+import { getWikiCategoryTree } from "../../lib/wiki/content-tree";
+import type { WikiSection } from "../../lib/wiki/taxonomy";
 
 const pathname = Astro.url.pathname;
 
 // 根据当前网址判断所属板块
 function getSection(): WikiSection | null {
-	if (pathname === '/articles' || pathname.startsWith('/articles/')) {
-		return 'articles';
+	if (pathname === "/articles" || pathname.startsWith("/articles/")) {
+		return "articles";
 	}
 
-	if (pathname === '/books' || pathname.startsWith('/books/')) {
-		return 'books';
+	if (pathname === "/books" || pathname.startsWith("/books/")) {
+		return "books";
 	}
 
 	return null;
@@ -21,80 +21,153 @@ function getSection(): WikiSection | null {
 const section = getSection();
 
 // 只加载当前板块的分类树
-const categories =
-	section === null ? [] : await getWikiCategoryTree(section);
+const categories = section === null ? [] : await getWikiCategoryTree(section);
 
 // 根部分类只显示可见项，并按 order 排序
 // 只过滤不可见项，保留 wiki-taxonomy.json 中的数组顺序
-const visibleCategories = categories.filter(
-	(category) => category.visible
-);
+const visibleCategories = categories.filter((category) => category.visible);
 
 const isSectionHome =
-	section !== null &&
-	pathname.replace(/\/+$/, '') === `/${section}`;
+	section !== null && pathname.replace(/\/+$/, "") === `/${section}`;
 
-const homeLabel = section === 'books' ? '书籍首页' : '文章首页';
-const sidebarLabel = section === 'books' ? '书籍分类导航' : '文章分类导航';
+const homeLabel = section === "books" ? "书籍首页" : "文章首页";
+const sidebarLabel = section === "books" ? "书籍分类导航" : "文章分类导航";
 ---
 
-{
-	section !== null && (
-		<nav class="wiki-sidebar" aria-label={sidebarLabel}>
-			<a
-				class:list={['wiki-home', { active: isSectionHome }]}
-				href={`/${section}/`}
-				aria-current={isSectionHome ? 'page' : undefined}
-			>
-				{homeLabel}
-			</a>
+{section !== null && (
+	<nav class="wiki-sidebar" aria-label={sidebarLabel}>
+		<a
+			class:list={["wiki-home", { active: isSectionHome }]}
+			href={`/${section}/`}
+			aria-current={isSectionHome ? "page" : undefined}
+		>
+			{homeLabel}
+		</a>
 
-			<ul class="wiki-root">
-				{visibleCategories.map((category) => (
-					<WikiSidebarBranch
-						node={category}
-						section={section}
-						parentKey=""
-					/>
-				))}
-			</ul>
-		</nav>
-	)
-}
+		<ul class="wiki-root">
+			{visibleCategories.map((category) => (
+				<WikiSidebarBranch
+					node={category}
+					section={section}
+					parentKey=""
+				/>
+			))}
+		</ul>
+	</nav>
+)}
 
 <script>
-	// 点击分类名称按钮或箭头时，只改变当前分支的展开状态
-	document.addEventListener('click', (event) => {
-		if (!(event.target instanceof Element)) return;
+	// 用一个键保存文章和书籍各分支的展开状态
+	const SIDEBAR_STATE_KEY = "wiki-sidebar-open-state";
 
-		// button 实际是按钮元素
-		const button = event.target.closest<HTMLButtonElement>(
-			'[data-wiki-toggle]'
-		);
-		if (!button) return;
+	type SidebarState = Record<string, boolean>;
 
-		// branch 是 HTMLElement，因此可以使用 dataset
-		const branch = button.closest<HTMLElement>('.wiki-branch');
-		if (!branch) return;
+	// 读取以前保存的状态，数据损坏时回退为空对象
+	function readSidebarState(): SidebarState {
+		try {
+			const raw = localStorage.getItem(SIDEBAR_STATE_KEY);
+			if (!raw) return {};
 
-		// content 是 HTMLElement，因此可以使用 hidden
+			const parsed: unknown = JSON.parse(raw);
+
+			if (
+				parsed !== null &&
+				typeof parsed === "object" &&
+				!Array.isArray(parsed)
+			) {
+				return parsed as SidebarState;
+			}
+		} catch {
+			// localStorage 不可用或内容损坏时忽略旧状态
+		}
+
+		return {};
+	}
+
+	let sidebarState = readSidebarState();
+
+	function saveSidebarState() {
+		try {
+			localStorage.setItem(
+				SIDEBAR_STATE_KEY,
+				JSON.stringify(sidebarState),
+			);
+		} catch {
+			// 本地存储不可用时，当前页面内的展开仍然有效
+		}
+	}
+
+	// 统一修改一个分支的内容、箭头和 aria 状态
+	function setBranchOpen(
+		branch: HTMLElement,
+		open: boolean,
+		remember = false,
+	) {
 		const content = branch.querySelector<HTMLElement>(
-			':scope > .wiki-children'
+			":scope > [data-wiki-children]",
 		);
 		if (!content) return;
 
-		// content.hidden 为 true 时表示下一步要展开
-		const willOpen = content.hidden;
+		content.hidden = !open;
+		branch.dataset.open = String(open);
 
-		content.hidden = !willOpen;
-		branch.dataset.open = String(willOpen);
-
-		// 同一分类行的名称按钮和箭头同步 aria-expanded
 		branch
-			.querySelectorAll(':scope > .wiki-row [data-wiki-toggle]')
+			.querySelectorAll<HTMLButtonElement>(
+				":scope > .wiki-row [data-wiki-toggle]",
+			)
 			.forEach((toggle) => {
-				toggle.setAttribute('aria-expanded', String(willOpen));
+				toggle.setAttribute("aria-expanded", String(open));
 			});
+
+		if (remember) {
+			const id = branch.dataset.wikiBranchId;
+
+			if (id) {
+				sidebarState[id] = open;
+				saveSidebarState();
+			}
+		}
+	}
+
+	// 页面加载后恢复每个分支
+	document
+		.querySelectorAll<HTMLElement>("[data-wiki-branch]")
+		.forEach((branch) => {
+			const id = branch.dataset.wikiBranchId;
+			const containsCurrent = branch.dataset.containsCurrent === "true";
+
+			// 当前页面的祖先路径优先自动展开
+			if (containsCurrent) {
+				setBranchOpen(branch, true);
+				return;
+			}
+
+			if (id && typeof sidebarState[id] === "boolean") {
+				setBranchOpen(branch, sidebarState[id]);
+			}
+		});
+
+	// 点击分类名称按钮或箭头时，更新并保存当前分支
+	document.addEventListener("click", (event) => {
+		if (!(event.target instanceof Element)) return;
+
+		const button =
+			event.target.closest<HTMLButtonElement>("[data-wiki-toggle]");
+		if (!button) return;
+
+		const branch = button.closest<HTMLElement>(".wiki-branch");
+		if (!branch) return;
+
+		const content = branch.querySelector<HTMLElement>(
+			":scope > [data-wiki-children]",
+		);
+		if (!content) return;
+
+		// hidden 为 true 或 "until-found" 时，当前内容都处于隐藏状态
+		// 因此下一步动作就是展开
+		const willOpen = content.hidden !== false;
+
+		setBranchOpen(branch, willOpen, true);
 	});
 </script>
 
