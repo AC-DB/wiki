@@ -8,7 +8,9 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'ATSUKO 知识库',
-			// 用自定义顶栏替换 Starlight 默认 Header
+			// 加载纸墨主题颜色
+			customCss: ['./src/styles/custom.css'],
+			// 替换 Starlight 默认 Header 和 Sidebar 组件
 			components: {
 				Header: './src/components/wiki/WikiHeader.astro',
 				Sidebar: './src/components/wiki/WikiSidebar.astro',

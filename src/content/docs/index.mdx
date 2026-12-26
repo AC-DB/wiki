@@ -1,32 +1,50 @@
 ---
-title: Welcome to Starlight
-description: Get started building your docs site with Starlight.
-template: splash # Remove or comment out this line to display the site sidebar on this page.
+title: ATSUKO 知识库
+description: 整理可追溯来源的文章、书籍与学习资料。
+template: splash
+
+# 首页是入口页，不参与文档顺序分页
+prev: false
+next: false
+
 hero:
-  tagline: Congrats on setting up a new Starlight project!
-  image:
-    file: ../../assets/houston.webp
+  tagline: 把知识按主题整理，把来源和适用条件留下来。
+  actions:
+    - text: 浏览文章
+      link: /articles/
+      icon: right-arrow
+    - text: 查看书籍
+      link: /books/
+      variant: minimal
+    - text: 全部分类
+      link: /categories/
+      variant: minimal
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-## Next steps
+## 从这里开始
 
-<CardGrid stagger>
-	<Card title="Update content" icon="pencil">
-		Edit `src/content/docs/index.mdx` to see this page change.
-	</Card>
-	<Card title="Change page layout" icon="document">
-		Delete `template: splash` in `src/content/docs/index.mdx` to display a
-		sidebar on this page.
-	</Card>
-	<Card title="Add new content" icon="add-document">
-		Add Markdown or MDX files to `src/content/docs` to create new pages.
-	</Card>
-	<Card title="Configure your site" icon="setting">
-		Edit your `sidebar` and other config in `astro.config.mjs`.
-	</Card>
-	<Card title="Read the docs" icon="open-book">
-		Learn more in [the Starlight Docs](https://starlight.astro.build/).
-	</Card>
+<CardGrid>
+	<LinkCard
+		title="文章"
+		href="/articles/"
+		description="按专题整理学习笔记、真题资料和知识条目。"
+	/>
+	<LinkCard
+		title="书籍"
+		href="/books/"
+		description="整理教材、专著与文献的版本信息和使用说明。"
+	/>
+	<LinkCard
+		title="分类"
+		href="/categories/"
+		description="从文章分类和书籍分类快速找到需要的内容。"
+	/>
 </CardGrid>
+
+## 关于这里
+
+这里优先记录可核对、可继续维护的内容。
+
+正式条目会逐步补充来源、适用范围与核对日期，方便以后复查和更新。

@@ -1,0 +1,824 @@
+---
+// 背景色选项：每个 id 对应 custom.css 中的一套配色变量
+const palettes = [
+    { id: "gray", label: "灰色", swatch: "#b9c0c7" },
+    { id: "green", label: "绿色", swatch: "#7fa58f" },
+    { id: "paper", label: "米色", swatch: "#ead8b5" },
+    { id: "dark", label: "深色", swatch: "#242a2f" },
+];
+
+// 页面布局选项
+const layouts = [
+    { id: "full", label: "全部显示" },
+    { id: "hide-toc", label: "隐藏目录" },
+    { id: "hide-nav", label: "隐藏导航" },
+    { id: "clean", label: "清爽模式" },
+];
+
+// 中文字体选项
+const cjkFonts = [
+    { id: "hei", label: "黑体" },
+    { id: "song", label: "宋体" },
+    { id: "kai", label: "楷体" },
+];
+
+// 西文字体选项
+const latinFonts = [
+    { id: "sans", label: "无衬线" },
+    { id: "serif", label: "衬线" },
+    { id: "mono", label: "等宽" },
+];
+---
+
+<details class="reading-settings" data-reading-settings>
+    <summary class="settings-trigger" aria-label="打开外观与阅读设置">
+        <span class="settings-icon" aria-hidden="true">
+            ◐
+        </span>
+        <span>外观</span>
+    </summary>
+
+    <div class="settings-panel" role="group" aria-label="外观与阅读设置">
+        <header class="settings-header">
+            <strong>外观与阅读设置</strong>
+
+            <button class="reset-button" type="button" data-reading-reset>
+                恢复默认
+            </button>
+        </header>
+
+        <section class="settings-section">
+            <h2>背景色</h2>
+
+            <div class="palette-options" role="group" aria-label="背景色">
+                {palettes.map((palette) => (
+                    <button
+                        type="button"
+                        class="palette-option"
+                        data-palette-option={palette.id}
+                        aria-pressed={palette.id === "paper" ? "true" : "false"}
+                    >
+                        <span
+                            class="palette-swatch"
+                            style={`--palette-swatch: ${palette.swatch}`}
+                            aria-hidden="true"
+                        />
+                        <span>{palette.label}</span>
+                    </button>
+                ))}
+            </div>
+        </section>
+
+        <section class="settings-section">
+            <h2>页面布局</h2>
+
+            <div class="layout-options" role="group" aria-label="页面布局">
+                {layouts.map((layout) => (
+                    <button
+                        type="button"
+                        class="layout-option"
+                        data-layout-option={layout.id}
+                        aria-pressed={layout.id === "full" ? "true" : "false"}
+                    >
+                        {layout.label}
+                    </button>
+                ))}
+            </div>
+        </section>
+
+        <section class="settings-section">
+            <h2>字体</h2>
+
+            <div class="font-options">
+                <label class="font-field">
+                    <span>中文</span>
+
+                    <select data-cjk-font>
+                        {cjkFonts.map((font) => (
+                            <option value={font.id}>{font.label}</option>
+                        ))}
+                    </select>
+                </label>
+
+                <label class="font-field">
+                    <span>西文</span>
+
+                    <select data-latin-font>
+                        {latinFonts.map((font) => (
+                            <option value={font.id}>{font.label}</option>
+                        ))}
+                    </select>
+                </label>
+            </div>
+
+            <p class="font-description">
+                字体来自系统已有字体；缺少某种字体时会自动使用同类后备字体。
+            </p>
+        </section>
+        <section class="settings-section">
+            <div class="range-header">
+                <label for="wiki-font-size">字体大小</label>
+                <output data-font-size-value for="wiki-font-size">12pt</output>
+            </div>
+
+            <input
+                id="wiki-font-size"
+                class="reading-range"
+                type="range"
+                min="8"
+                max="20"
+                step="1"
+                value="12"
+                data-reading-font-size
+            />
+
+            <div class="range-scale" aria-hidden="true">
+                <span>8</span>
+                <span>20</span>
+            </div>
+        </section>
+
+        <section class="settings-section">
+            <div class="range-header">
+                <label for="wiki-paragraph-gap">段落间距</label>
+                <output data-paragraph-gap-value for="wiki-paragraph-gap">
+                    1.3em
+                </output>
+            </div>
+
+            <input
+                id="wiki-paragraph-gap"
+                class="reading-range"
+                type="range"
+                min="0.25"
+                max="2.5"
+                step="0.05"
+                value="1.3"
+                data-reading-paragraph-gap
+            />
+
+            <div class="range-scale" aria-hidden="true">
+                <span>0.25</span>
+                <span>2.5</span>
+            </div>
+        </section>
+    </div>
+</details>
+
+<script>
+    // 本地保存时使用的键，与 Starlight 自己的主题键分开
+    const STORAGE_KEY = "wiki-appearance";
+
+    // 页面布局使用单独的保存键
+    const LAYOUT_KEY = "wiki-reading-layout";
+
+    const validLayouts = ["full", "hide-toc", "hide-nav", "clean"] as const;
+
+    type ReadingLayout = (typeof validLayouts)[number];
+
+    function isReadingLayout(value: string | null): value is ReadingLayout {
+        return value !== null && validLayouts.includes(value as ReadingLayout);
+    }
+
+    const validPalettes = ["gray", "green", "paper", "dark"] as const;
+    type Palette = (typeof validPalettes)[number];
+
+    function isPalette(value: string | null): value is Palette {
+        return value !== null && validPalettes.includes(value as Palette);
+    }
+
+    const settings = document.querySelector<HTMLDetailsElement>(
+        "[data-reading-settings]",
+    );
+
+    const buttons = Array.from(
+        document.querySelectorAll<HTMLButtonElement>("[data-palette-option]"),
+    );
+
+    const resetButton = document.querySelector<HTMLButtonElement>(
+        "[data-reading-reset]",
+    );
+
+    const layoutButtons = Array.from(
+        document.querySelectorAll<HTMLButtonElement>("[data-layout-option]"),
+    );
+
+    const cjkFontSelect =
+        document.querySelector<HTMLSelectElement>("[data-cjk-font]");
+
+    const latinFontSelect =
+        document.querySelector<HTMLSelectElement>("[data-latin-font]");
+    const fontSizeInput = document.querySelector<HTMLInputElement>(
+        "[data-reading-font-size]",
+    );
+
+    const paragraphGapInput = document.querySelector<HTMLInputElement>(
+        "[data-reading-paragraph-gap]",
+    );
+
+    const fontSizeOutput = document.querySelector<HTMLOutputElement>(
+        "[data-font-size-value]",
+    );
+
+    const paragraphGapOutput = document.querySelector<HTMLOutputElement>(
+        "[data-paragraph-gap-value]",
+    );
+
+    // 中文与西文字体分别保存
+    const CJK_FONT_KEY = "wiki-reading-cjk-font";
+    const LATIN_FONT_KEY = "wiki-reading-latin-font";
+
+    const validCjkFonts = ["hei", "song", "kai"] as const;
+    type CjkFont = (typeof validCjkFonts)[number];
+
+    const validLatinFonts = ["sans", "serif", "mono"] as const;
+    type LatinFont = (typeof validLatinFonts)[number];
+    // 正文阅读设置的保存键
+    const FONT_SIZE_KEY = "wiki-reading-font-size";
+    const PARAGRAPH_GAP_KEY = "wiki-reading-paragraph-gap";
+
+    // 默认正文大小和段落间距
+    const DEFAULT_FONT_SIZE = 12;
+    const DEFAULT_PARAGRAPH_GAP = 1.3;
+
+    function isCjkFont(value: string | null): value is CjkFont {
+        return value !== null && validCjkFonts.includes(value as CjkFont);
+    }
+
+    function isLatinFont(value: string | null): value is LatinFont {
+        return value !== null && validLatinFonts.includes(value as LatinFont);
+    }
+
+    function applyPalette(palette: Palette, remember = true) {
+        const theme = palette === "dark" ? "dark" : "light";
+
+        // CSS 同时根据 theme 和 palette 选择颜色变量
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.palette = palette;
+
+        // 同步给 Starlight，避免它下一次加载时使用旧主题
+        try {
+            localStorage.setItem("starlight-theme", theme);
+
+            if (remember) {
+                localStorage.setItem(STORAGE_KEY, palette);
+            }
+        } catch {
+            // 浏览器禁用本地存储时，本次页面仍然可以正常切换
+        }
+
+        // 更新按钮的选中状态
+        buttons.forEach((button) => {
+            button.setAttribute(
+                "aria-pressed",
+                String(button.dataset.paletteOption === palette),
+            );
+        });
+    }
+
+    /*
+     * Starlight 用 data-has-sidebar 和 data-has-toc
+     * 决定左栏、正文栏和右目录栏的宽度。
+     *
+     * 先记录当前页面原本具备哪些栏位，
+     * 隐藏后再恢复时仍然知道页面能不能显示它们。
+     */
+    const root = document.documentElement;
+    const canShowSidebar = root.hasAttribute("data-has-sidebar");
+    const canShowToc = root.hasAttribute("data-has-toc");
+
+    function applyLayout(layout: ReadingLayout, remember = true) {
+        const hideSidebar = layout === "hide-nav" || layout === "clean";
+        const hideToc = layout === "hide-toc" || layout === "clean";
+
+        // 移除属性后，Starlight 会重新计算正文可用宽度
+        root.toggleAttribute(
+            "data-has-sidebar",
+            canShowSidebar && !hideSidebar,
+        );
+        root.toggleAttribute("data-has-toc", canShowToc && !hideToc);
+
+        root.dataset.readingLayout = layout;
+
+        if (remember) {
+            try {
+                localStorage.setItem(LAYOUT_KEY, layout);
+            } catch {
+                // 本地存储不可用时仅影响刷新后的记忆
+            }
+        }
+
+        // 每次切换布局后，更新布局按钮的选中状态
+        layoutButtons.forEach((button) => {
+            button.setAttribute(
+                "aria-pressed",
+                String(button.dataset.layoutOption === layout),
+            );
+        });
+    }
+
+    // CSS 根据 data-cjk-font 选择中文字体栈
+    function applyCjkFont(font: CjkFont, remember = true) {
+        document.documentElement.dataset.cjkFont = font;
+
+        if (cjkFontSelect) {
+            cjkFontSelect.value = font;
+        }
+
+        if (remember) {
+            try {
+                localStorage.setItem(CJK_FONT_KEY, font);
+            } catch {
+                // 本地存储不可用时只影响下次刷新
+            }
+        }
+    }
+
+    // CSS 根据 data-latin-font 选择西文字体栈
+    function applyLatinFont(font: LatinFont, remember = true) {
+        document.documentElement.dataset.latinFont = font;
+
+        if (latinFontSelect) {
+            latinFontSelect.value = font;
+        }
+
+        if (remember) {
+            try {
+                localStorage.setItem(LATIN_FONT_KEY, font);
+            } catch {
+                // 本地存储不可用时只影响下次刷新
+            }
+        }
+    }
+
+    // 读取已保存的中文字体，没有记录时使用黑体
+    function getInitialCjkFont(): CjkFont {
+        try {
+            const saved = localStorage.getItem(CJK_FONT_KEY);
+            if (isCjkFont(saved)) return saved;
+        } catch {
+            // 忽略本地存储不可用
+        }
+
+        return "hei";
+    }
+
+    // 读取已保存的西文字体，没有记录时使用无衬线字体
+    function getInitialLatinFont(): LatinFont {
+        try {
+            const saved = localStorage.getItem(LATIN_FONT_KEY);
+            if (isLatinFont(saved)) return saved;
+        } catch {
+            // 忽略本地存储不可用
+        }
+
+        return "sans";
+    }
+
+    // 把数值限制在滑块范围内，避免保存值越界
+    function clampNumber(value: number, min: number, max: number): number {
+        return Math.min(max, Math.max(min, value));
+    }
+
+    // 显示段落间距时去掉多余的 0
+    function formatGap(value: number): string {
+        return String(Number(value.toFixed(2)));
+    }
+
+    // 应用正文字体大小
+    function applyFontSize(value: number, remember = true) {
+        const size = clampNumber(value, 8, 20);
+        const cssValue = size + "pt";
+
+        root.style.setProperty("--wiki-reading-font-size", cssValue);
+
+        if (fontSizeInput) {
+            fontSizeInput.value = String(size);
+        }
+
+        if (fontSizeOutput) {
+            fontSizeOutput.textContent = cssValue;
+        }
+
+        if (remember) {
+            try {
+                localStorage.setItem(FONT_SIZE_KEY, String(size));
+            } catch {
+                // 本地存储不可用时只影响刷新后的记忆
+            }
+        }
+    }
+
+    // 应用段落间距
+    function applyParagraphGap(value: number, remember = true) {
+        const gap = clampNumber(value, 0.25, 2.5);
+        const cssValue = formatGap(gap) + "em";
+
+        root.style.setProperty("--wiki-paragraph-gap", cssValue);
+
+        if (paragraphGapInput) {
+            paragraphGapInput.value = String(gap);
+        }
+
+        if (paragraphGapOutput) {
+            paragraphGapOutput.textContent = cssValue;
+        }
+
+        if (remember) {
+            try {
+                localStorage.setItem(PARAGRAPH_GAP_KEY, String(gap));
+            } catch {
+                // 本地存储不可用时只影响刷新后的记忆
+            }
+        }
+    }
+
+    // 读取已保存的数值，没有或无效时使用默认值
+    function getStoredNumber(
+        key: string,
+        fallback: number,
+        min: number,
+        max: number,
+    ): number {
+        try {
+            const raw = localStorage.getItem(key);
+            if (raw === null) return fallback;
+
+            const saved = Number(raw);
+            if (Number.isFinite(saved)) {
+                return clampNumber(saved, min, max);
+            }
+        } catch {
+            // 忽略本地存储不可用
+        }
+
+        return fallback;
+    }
+    // 读取已保存的页面布局，默认全部显示
+    function getInitialLayout(): ReadingLayout {
+        try {
+            const saved = localStorage.getItem(LAYOUT_KEY);
+            if (isReadingLayout(saved)) return saved;
+        } catch {
+            // 忽略本地存储不可用
+        }
+
+        return "full";
+    }
+
+    // 读取已保存的背景色，首次使用时兼容 Starlight 主题
+    function getInitialPalette(): Palette {
+        try {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (isPalette(saved)) return saved;
+
+            const starlightTheme = localStorage.getItem("starlight-theme");
+            return starlightTheme === "dark" ? "dark" : "paper";
+        } catch {
+            return "paper";
+        }
+    }
+
+    // 页面首次加载：外观、布局和字体分别应用一次
+    applyPalette(getInitialPalette());
+    applyLayout(getInitialLayout());
+    applyCjkFont(getInitialCjkFont());
+    applyLatinFont(getInitialLatinFont());
+    applyFontSize(
+        getStoredNumber(FONT_SIZE_KEY, DEFAULT_FONT_SIZE, 8, 20),
+    );
+
+    applyParagraphGap(
+        getStoredNumber(
+            PARAGRAPH_GAP_KEY,
+            DEFAULT_PARAGRAPH_GAP,
+            0.25,
+            2.5,
+        ),
+    );
+
+    // 页面布局切换
+    layoutButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+            const layout = button.dataset.layoutOption ?? null;
+
+            if (isReadingLayout(layout)) {
+                applyLayout(layout);
+            }
+        });
+    });
+
+    // 字体下拉框在页面加载时就绑定监听
+    cjkFontSelect?.addEventListener("change", () => {
+        const font = cjkFontSelect.value;
+
+        if (isCjkFont(font)) {
+            applyCjkFont(font);
+        }
+    });
+
+    latinFontSelect?.addEventListener("change", () => {
+        const font = latinFontSelect.value;
+
+        if (isLatinFont(font)) {
+            applyLatinFont(font);
+        }
+    });
+
+    // 拖动时立即更新正文大小
+    fontSizeInput?.addEventListener("input", () => {
+        applyFontSize(Number(fontSizeInput.value));
+    });
+
+    // 拖动时立即更新段落间距
+    paragraphGapInput?.addEventListener("input", () => {
+        applyParagraphGap(Number(paragraphGapInput.value));
+    });
+    // 点击某个背景色后立即应用
+    buttons.forEach((button) => {
+        button.addEventListener("click", () => {
+            // dataset 的值可能是 undefined，先统一成 string | null
+            const palette = button.dataset.paletteOption ?? null;
+
+            // isPalette 通过后，palette 会被缩小为四种合法值之一
+            if (isPalette(palette)) {
+                applyPalette(palette);
+            }
+        });
+    });
+
+    // 恢复默认, 并清除自定义选择
+    resetButton?.addEventListener("click", () => {
+        try {
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(LAYOUT_KEY);
+            localStorage.removeItem(CJK_FONT_KEY);
+            localStorage.removeItem(LATIN_FONT_KEY);
+            localStorage.removeItem(FONT_SIZE_KEY);
+            localStorage.removeItem(PARAGRAPH_GAP_KEY);
+        } catch {
+            // 忽略本地存储不可用
+        }
+
+        applyPalette("paper", false);
+        applyLayout("full", false);
+        applyCjkFont("hei", false);
+        applyLatinFont("sans", false);
+        applyFontSize(DEFAULT_FONT_SIZE, false);
+        applyParagraphGap(DEFAULT_PARAGRAPH_GAP, false);
+    });
+
+    // 点击面板外部时收起
+    document.addEventListener("click", (event) => {
+        if (!(event.target instanceof Node)) return;
+        if (settings && settings.open && !settings.contains(event.target)) {
+            settings.open = false;
+        }
+    });
+
+    // 按 Escape 收起
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && settings?.open) {
+            settings.open = false;
+            settings.querySelector("summary")?.focus();
+        }
+    });
+</script>
+
+<style>
+    .reading-settings {
+        position: relative;
+        flex-shrink: 0;
+    }
+
+    .settings-trigger {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.4rem 0.65rem;
+        border: 1px solid var(--sl-color-gray-5);
+        border-radius: 0.45rem;
+        color: var(--sl-color-white);
+        cursor: pointer;
+        list-style: none;
+        user-select: none;
+    }
+
+    .settings-trigger::-webkit-details-marker {
+        display: none;
+    }
+
+    .settings-trigger:hover,
+    .reading-settings[open] .settings-trigger {
+        background: var(--sl-color-gray-6);
+    }
+
+    .settings-icon {
+        color: var(--sl-color-text-accent);
+    }
+
+    .settings-panel {
+        position: absolute;
+        top: calc(100% + 0.55rem);
+        right: 0;
+        z-index: 30;
+        width: min(22rem, calc(100vw - 2rem));
+        max-height: calc(100vh - var(--sl-nav-height) - 1.5rem);
+        overflow: auto;
+        padding: 1rem;
+        border: 1px solid var(--sl-color-gray-5);
+        border-radius: 0.75rem;
+        background: var(--sl-color-bg-nav);
+        box-shadow: 0 0.9rem 2.5rem rgb(0 0 0 / 0.2);
+    }
+
+    .settings-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-bottom: 0.85rem;
+        border-bottom: 1px solid var(--sl-color-hairline-light);
+    }
+
+    .settings-header strong {
+        color: var(--sl-color-white);
+        font-size: 1rem;
+    }
+
+    .reset-button {
+        padding: 0.35rem 0.65rem;
+        border: 1px solid var(--sl-color-gray-5);
+        border-radius: 0.4rem;
+        background: transparent;
+        color: var(--sl-color-gray-2);
+        font: inherit;
+        cursor: pointer;
+    }
+
+    .reset-button:hover {
+        color: var(--sl-color-white);
+        background: var(--sl-color-gray-6);
+    }
+
+    .settings-section {
+        padding-top: 0.9rem;
+    }
+
+    .settings-section h2 {
+        margin: 0 0 0.55rem;
+        color: var(--sl-color-white);
+        font-size: 0.9rem;
+    }
+
+    .palette-options {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.25rem;
+        padding: 0.25rem;
+        border: 1px solid var(--sl-color-gray-5);
+        border-radius: 0.6rem;
+        background: var(--sl-color-gray-6);
+    }
+
+    .palette-option {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.3rem;
+        min-width: 0;
+        padding: 0.5rem 0.25rem;
+        border: 0;
+        border-radius: 0.45rem;
+        background: transparent;
+        color: var(--sl-color-gray-2);
+        font: inherit;
+        font-size: 0.8rem;
+        cursor: pointer;
+    }
+
+    .palette-option:hover {
+        color: var(--sl-color-white);
+    }
+
+    .palette-option[aria-pressed="true"] {
+        color: var(--sl-color-text-accent);
+        background: var(--sl-color-bg);
+        box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+        font-weight: 600;
+    }
+
+    .palette-swatch {
+        width: 0.8rem;
+        height: 0.8rem;
+        flex-shrink: 0;
+        border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+        border-radius: 50%;
+        background: var(--palette-swatch);
+    }
+
+    /* 页面布局：四段式选择器 */
+    .layout-options {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.25rem;
+        padding: 0.25rem;
+        border: 1px solid var(--sl-color-gray-5);
+        border-radius: 0.6rem;
+        background: var(--sl-color-gray-6);
+    }
+
+    .layout-option {
+        padding: 0.5rem 0.4rem;
+        border: 0;
+        border-radius: 0.45rem;
+        background: transparent;
+        color: var(--sl-color-gray-2);
+        font: inherit;
+        font-size: 0.82rem;
+        cursor: pointer;
+    }
+
+    .layout-option:hover {
+        color: var(--sl-color-white);
+    }
+
+    .layout-option[aria-pressed="true"] {
+        color: var(--sl-color-text-accent);
+        background: var(--sl-color-bg);
+        box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+        font-weight: 600;
+    }
+
+    @media (max-width: 30rem) {
+        .settings-trigger > span:last-child {
+            display: none;
+        }
+    }
+    
+    /* 字体选择：两个字段并排 */
+    .font-options {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+    }
+
+    .font-field {
+        display: grid;
+        gap: 0.35rem;
+        color: var(--sl-color-gray-3);
+        font-size: 0.82rem;
+    }
+
+    .font-field select {
+        width: 100%;
+        min-width: 0;
+        padding: 0.55rem 0.65rem;
+        border: 1px solid var(--sl-color-gray-5);
+        border-radius: 0.45rem;
+        background: var(--sl-color-bg);
+        color: var(--sl-color-white);
+        font: inherit;
+        font-size: 0.9rem;
+    }
+
+    .font-description {
+        margin: 0.55rem 0 0;
+        color: var(--sl-color-gray-3);
+        font-size: 0.76rem;
+        line-height: 1.5;
+    }
+
+    /* 滑块标题、当前值和范围提示 */
+    .range-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        color: var(--sl-color-white);
+        font-size: 0.9rem;
+        font-weight: 600;
+    }
+
+    .range-header output {
+        color: var(--sl-color-text-accent);
+        font-size: 0.82rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .reading-range {
+        width: 100%;
+        margin-top: 0.5rem;
+        accent-color: var(--sl-color-text-accent);
+        cursor: pointer;
+    }
+
+    .range-scale {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 0.15rem;
+        color: var(--sl-color-gray-3);
+        font-size: 0.72rem;
+        font-variant-numeric: tabular-nums;
+    }
+</style>

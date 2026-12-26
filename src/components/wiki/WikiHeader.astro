@@ -1,7 +1,7 @@
 ---
 import Search from '@astrojs/starlight/components/Search.astro';
 import SiteTitle from '@astrojs/starlight/components/SiteTitle.astro';
-import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+import ReadingSettings from '../reading/ReadingSettings.astro';
 
 // 顶栏的三个主导航入口
 const navigation = [
@@ -46,7 +46,7 @@ function isActive(href: string): boolean {
 
 	<!-- 保留 Starlight 主题切换 -->
 	<div class="right-group">
-		<ThemeSelect />
+		<ReadingSettings />
 	</div>
 
 	<!-- 窄屏导航，点击后展开 -->

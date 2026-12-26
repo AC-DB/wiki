@@ -1,0 +1,167 @@
+/*
+ * ATSUKO 知识库：外观与阅读样式
+ * 按职责分为：字体、深浅主题、背景配色、页面布局。
+ */
+
+/*
+ * 字体设置
+ * 西文字体排在前面，让拉丁字符使用西文字体；
+ * 字体没有中文字形时，会继续使用后面的中文字体。
+ */
+
+:root {
+    /* 默认西文：无衬线 */
+    --wiki-font-latin: 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+
+    /* 默认中文：黑体 */
+    --wiki-font-cjk: 'Microsoft YaHei', 'PingFang SC',
+        'Noto Sans CJK SC', 'Noto Sans SC';
+
+    /* 西文字体选中等宽时，最终回退到 monospace */
+    --wiki-font-generic: sans-serif;
+
+    /* Starlight 使用的总字体 */
+    --sl-font: var(--wiki-font-latin),
+        var(--wiki-font-cjk), var(--wiki-font-generic);
+}
+
+/* 西文：衬线 */
+:root[data-latin-font='serif'] {
+    --wiki-font-latin: Georgia, 'Times New Roman';
+    --wiki-font-generic: serif;
+}
+
+/* 西文：等宽 */
+:root[data-latin-font='mono'] {
+    --wiki-font-latin: Consolas, 'Cascadia Mono', Menlo, Monaco;
+    --wiki-font-generic: monospace;
+}
+
+/* 中文：宋体 */
+:root[data-cjk-font='song'] {
+    --wiki-font-cjk: 'Songti SC', SimSun, 'Noto Serif CJK SC',
+        'Noto Serif SC';
+}
+
+/* 中文：楷体 */
+:root[data-cjk-font='kai'] {
+    --wiki-font-cjk: KaiTi, STKaiti, 'Kaiti SC';
+}
+
+/*
+ * 阅读设置默认值
+ * 正文字号只作用于 Markdown 内容；
+ * 段落间距通过 Starlight 的内容块间距变量生效。
+ */
+:root {
+    --wiki-reading-font-size: 12pt;
+    --wiki-paragraph-gap: 1.3em;
+    --sl-content-gap-y: var(--wiki-paragraph-gap);
+}
+
+/* 只调整文档正文，不改变顶栏、侧栏和分类卡片 */
+.sl-markdown-content {
+    font-size: var(--wiki-reading-font-size);
+}
+/* 深色主题：墨色纸张与暖白文字 */
+:root,
+:root[data-theme='dark'] {
+    /* 主文字和灰阶 */
+    --sl-color-white: hsl(42, 28%, 91%);
+    --sl-color-gray-1: hsl(42, 18%, 84%);
+    --sl-color-gray-2: hsl(40, 10%, 74%);
+    --sl-color-gray-3: hsl(38, 8%, 60%);
+    --sl-color-gray-4: hsl(215, 8%, 43%);
+    --sl-color-gray-5: hsl(215, 10%, 28%);
+    --sl-color-gray-6: hsl(215, 13%, 18%);
+    --sl-color-gray-7: hsl(215, 14%, 23%);
+    --sl-color-black: hsl(218, 16%, 10%);
+
+    /* 墨蓝强调色 */
+    --sl-color-accent-low: hsl(207, 36%, 22%);
+    --sl-color-accent: hsl(205, 58%, 58%);
+    --sl-color-accent-high: hsl(200, 55%, 78%);
+
+    /* 顶栏、侧栏和分隔线 */
+    --sl-color-bg-nav: hsl(218, 15%, 13%);
+    --sl-color-bg-sidebar: hsl(218, 16%, 12%);
+    --sl-color-hairline-light: hsl(215, 10%, 24%);
+}
+
+/* 亮色主题：暖白纸张与深墨文字 */
+:root[data-theme='light'] {
+    /* 主文字和灰阶 */
+    --sl-color-white: hsl(215, 28%, 14%);
+    --sl-color-gray-1: hsl(215, 20%, 20%);
+    --sl-color-gray-2: hsl(215, 12%, 28%);
+    --sl-color-gray-3: hsl(215, 8%, 40%);
+    --sl-color-gray-4: hsl(35, 8%, 56%);
+    --sl-color-gray-5: hsl(38, 16%, 78%);
+    --sl-color-gray-6: hsl(40, 24%, 91%);
+    --sl-color-gray-7: hsl(42, 32%, 95%);
+    --sl-color-black: hsl(42, 38%, 97%);
+
+    /* 墨蓝强调色 */
+    --sl-color-accent-low: hsl(205, 35%, 88%);
+    --sl-color-accent: hsl(205, 50%, 34%);
+    --sl-color-accent-high: hsl(205, 55%, 24%);
+
+    /* 顶栏、侧栏和分隔线 */
+    --sl-color-bg-nav: hsl(40, 28%, 94%);
+    --sl-color-bg-sidebar: hsl(42, 30%, 95%);
+    --sl-color-hairline-light: hsl(38, 16%, 78%);
+}
+
+/* 灰色主题：中性白底和蓝灰文字 */
+:root[data-theme='light'][data-palette='gray'] {
+    --sl-color-white: hsl(220, 16%, 14%);
+    --sl-color-gray-1: hsl(220, 12%, 20%);
+    --sl-color-gray-2: hsl(220, 8%, 28%);
+    --sl-color-gray-3: hsl(220, 7%, 40%);
+    --sl-color-gray-4: hsl(220, 6%, 56%);
+    --sl-color-gray-5: hsl(220, 8%, 78%);
+    --sl-color-gray-6: hsl(220, 10%, 92%);
+    --sl-color-gray-7: hsl(220, 12%, 96%);
+    --sl-color-black: hsl(220, 10%, 98%);
+
+    --sl-color-accent-low: hsl(218, 45%, 90%);
+    --sl-color-accent: hsl(218, 55%, 38%);
+    --sl-color-accent-high: hsl(218, 58%, 28%);
+
+    --sl-color-bg-nav: hsl(220, 12%, 95%);
+    --sl-color-bg-sidebar: hsl(220, 10%, 96%);
+    --sl-color-hairline-light: hsl(220, 8%, 82%);
+}
+
+/* 绿色主题：淡青纸底和深绿色强调 */
+:root[data-theme='light'][data-palette='green'] {
+    --sl-color-white: hsl(155, 25%, 14%);
+    --sl-color-gray-1: hsl(155, 20%, 20%);
+    --sl-color-gray-2: hsl(155, 10%, 29%);
+    --sl-color-gray-3: hsl(150, 8%, 41%);
+    --sl-color-gray-4: hsl(145, 7%, 57%);
+    --sl-color-gray-5: hsl(145, 14%, 78%);
+    --sl-color-gray-6: hsl(145, 20%, 91%);
+    --sl-color-gray-7: hsl(145, 22%, 95%);
+    --sl-color-black: hsl(145, 24%, 97%);
+
+    --sl-color-accent-low: hsl(150, 32%, 88%);
+    --sl-color-accent: hsl(155, 45%, 32%);
+    --sl-color-accent-high: hsl(155, 50%, 23%);
+
+    --sl-color-bg-nav: hsl(140, 20%, 94%);
+    --sl-color-bg-sidebar: hsl(145, 22%, 95%);
+    --sl-color-hairline-light: hsl(145, 14%, 80%);
+}
+
+/* 页面布局：隐藏文章或书籍的左侧分类栏 */
+:root[data-reading-layout='hide-nav'] .sidebar,
+:root[data-reading-layout='clean'] .sidebar {
+    display: none !important;
+}
+
+/* 页面布局：隐藏右侧本页目录和移动端目录 */
+:root[data-reading-layout='hide-toc'] .right-sidebar-container,
+:root[data-reading-layout='clean'] .right-sidebar-container {
+    display: none !important;
+}

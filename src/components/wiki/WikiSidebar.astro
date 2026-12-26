@@ -1,5 +1,4 @@
 ---
-import MobileMenuFooter from '@astrojs/starlight/components/MobileMenuFooter.astro';
 import WikiSidebarBranch from './WikiSidebarBranch.astro';
 import { getWikiCategoryTree } from '../../lib/wiki/content-tree';
 import type { WikiSection } from '../../lib/wiki/taxonomy';
@@ -61,11 +60,6 @@ const sidebarLabel = section === 'books' ? '书籍分类导航' : '文章分类�
 		</nav>
 	)
 }
-
-<!-- 保留 Starlight 移动端菜单底部的主题等工具 -->
-<div class="wiki-mobile-footer">
-	<MobileMenuFooter />
-</div>
 
 <script>
 	// 点击分类名称按钮或箭头时，只改变当前分支的展开状态
@@ -130,16 +124,5 @@ const sidebarLabel = section === 'books' ? '书籍分类导航' : '文章分类�
 		list-style: none;
 		margin: 0.75rem 0 0;
 		padding: 0;
-	}
-
-	.wiki-mobile-footer {
-		padding-top: 1rem;
-	}
-
-	/* 桌面端不显示移动菜单专用页脚 */
-	@media (min-width: 50rem) {
-		.wiki-mobile-footer {
-			display: none;
-		}
 	}
 </style>
