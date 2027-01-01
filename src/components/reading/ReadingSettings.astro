@@ -284,8 +284,13 @@ const latinFonts = [
      * 隐藏后再恢复时仍然知道页面能不能显示它们。
      */
     const root = document.documentElement;
-    const canShowSidebar = root.hasAttribute("data-has-sidebar");
-    const canShowToc = root.hasAttribute("data-has-toc");
+    // head 初始化脚本可能已经移除了栏位属性，因此优先读取它保存的能力标记
+    const canShowSidebar =
+        root.dataset.wikiCanSidebar === "true" ||
+        root.hasAttribute("data-has-sidebar");
+    const canShowToc =
+        root.dataset.wikiCanToc === "true" ||
+        root.hasAttribute("data-has-toc");
 
     function applyLayout(layout: ReadingLayout, remember = true) {
         const hideSidebar = layout === "hide-nav" || layout === "clean";

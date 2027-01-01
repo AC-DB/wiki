@@ -63,119 +63,108 @@ const sidebarLabel = section === "books" ? "书籍分类导航" : "文章分类�
 	</nav>
 )}
 
-<script>
-	// 用一个键保存文章和书籍各分支的展开状态
-	const SIDEBAR_STATE_KEY = "wiki-sidebar-open-state";
+<script is:inline>
+	// 同步恢复侧栏分支状态，避免页面首次绘制后再展开造成跳动
+	(() => {
+		const SIDEBAR_STATE_KEY = 'wiki-sidebar-open-state';
 
-	type SidebarState = Record<string, boolean>;
+		function readSidebarState() {
+			try {
+				const raw = localStorage.getItem(SIDEBAR_STATE_KEY);
+				if (!raw) return {};
 
-	// 读取以前保存的状态，数据损坏时回退为空对象
-	function readSidebarState(): SidebarState {
-		try {
-			const raw = localStorage.getItem(SIDEBAR_STATE_KEY);
-			if (!raw) return {};
+				const parsed = JSON.parse(raw);
 
-			const parsed: unknown = JSON.parse(raw);
-
-			if (
-				parsed !== null &&
-				typeof parsed === "object" &&
-				!Array.isArray(parsed)
-			) {
-				return parsed as SidebarState;
+				if (
+					parsed !== null &&
+					typeof parsed === 'object' &&
+					!Array.isArray(parsed)
+				) {
+					return parsed;
+				}
+			} catch {
+				// localStorage 不可用或内容损坏时忽略旧状态
 			}
-		} catch {
-			// localStorage 不可用或内容损坏时忽略旧状态
+
+			return {};
 		}
 
-		return {};
-	}
+		let sidebarState = readSidebarState();
 
-	let sidebarState = readSidebarState();
+		function saveSidebarState() {
+			try {
+				localStorage.setItem(
+					SIDEBAR_STATE_KEY,
+					JSON.stringify(sidebarState)
+				);
+			} catch {
+				// 本地存储不可用时，当前页面内的展开仍然有效
+			}
+		}
 
-	function saveSidebarState() {
-		try {
-			localStorage.setItem(
-				SIDEBAR_STATE_KEY,
-				JSON.stringify(sidebarState),
+		function setBranchOpen(branch, open, remember = false) {
+			const content = branch.querySelector(
+				':scope > [data-wiki-children]'
 			);
-		} catch {
-			// 本地存储不可用时，当前页面内的展开仍然有效
+			if (!content) return;
+
+			content.hidden = !open;
+			branch.dataset.open = String(open);
+
+			branch
+				.querySelectorAll(
+					':scope > .wiki-row [data-wiki-toggle]'
+				)
+				.forEach((toggle) => {
+					toggle.setAttribute('aria-expanded', String(open));
+				});
+
+			if (remember) {
+				const id = branch.dataset.wikiBranchId;
+				if (id) {
+					sidebarState[id] = open;
+					saveSidebarState();
+				}
+			}
 		}
-	}
 
-	// 统一修改一个分支的内容、箭头和 aria 状态
-	function setBranchOpen(
-		branch: HTMLElement,
-		open: boolean,
-		remember = false,
-	) {
-		const content = branch.querySelector<HTMLElement>(
-			":scope > [data-wiki-children]",
-		);
-		if (!content) return;
+		// 侧栏 HTML 已经解析，立即恢复保存的展开状态
+		document
+			.querySelectorAll('[data-wiki-branch]')
+			.forEach((branch) => {
+				const id = branch.dataset.wikiBranchId;
+				const containsCurrent =
+					branch.dataset.containsCurrent === 'true';
 
-		content.hidden = !open;
-		branch.dataset.open = String(open);
+				if (containsCurrent) {
+					setBranchOpen(branch, true);
+					return;
+				}
 
-		branch
-			.querySelectorAll<HTMLButtonElement>(
-				":scope > .wiki-row [data-wiki-toggle]",
-			)
-			.forEach((toggle) => {
-				toggle.setAttribute("aria-expanded", String(open));
+				if (id && typeof sidebarState[id] === 'boolean') {
+					setBranchOpen(branch, sidebarState[id]);
+				}
 			});
 
-		if (remember) {
-			const id = branch.dataset.wikiBranchId;
+		// 点击分类按钮或箭头时切换并保存当前分支
+		document.addEventListener('click', (event) => {
+			if (!(event.target instanceof Element)) return;
 
-			if (id) {
-				sidebarState[id] = open;
-				saveSidebarState();
-			}
-		}
-	}
+			const button = event.target.closest('[data-wiki-toggle]');
+			if (!button) return;
 
-	// 页面加载后恢复每个分支
-	document
-		.querySelectorAll<HTMLElement>("[data-wiki-branch]")
-		.forEach((branch) => {
-			const id = branch.dataset.wikiBranchId;
-			const containsCurrent = branch.dataset.containsCurrent === "true";
+			const branch = button.closest('.wiki-branch');
+			if (!branch) return;
 
-			// 当前页面的祖先路径优先自动展开
-			if (containsCurrent) {
-				setBranchOpen(branch, true);
-				return;
-			}
+			const content = branch.querySelector(
+				':scope > [data-wiki-children]'
+			);
+			if (!content) return;
 
-			if (id && typeof sidebarState[id] === "boolean") {
-				setBranchOpen(branch, sidebarState[id]);
-			}
+			const willOpen = content.hidden !== false;
+			setBranchOpen(branch, willOpen, true);
 		});
-
-	// 点击分类名称按钮或箭头时，更新并保存当前分支
-	document.addEventListener("click", (event) => {
-		if (!(event.target instanceof Element)) return;
-
-		const button =
-			event.target.closest<HTMLButtonElement>("[data-wiki-toggle]");
-		if (!button) return;
-
-		const branch = button.closest<HTMLElement>(".wiki-branch");
-		if (!branch) return;
-
-		const content = branch.querySelector<HTMLElement>(
-			":scope > [data-wiki-children]",
-		);
-		if (!content) return;
-
-		// hidden 为 true 或 "until-found" 时，当前内容都处于隐藏状态
-		// 因此下一步动作就是展开
-		const willOpen = content.hidden !== false;
-
-		setBranchOpen(branch, willOpen, true);
-	});
+	})();
 </script>
 
 <style>
