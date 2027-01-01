@@ -33,45 +33,5 @@
       "children": []
     }
   ],
-  "books": [
-    {
-      "path": "programming-languages",
-      "title": "程序设计语言-TP312",
-      "children": [
-        {
-          "path": "c",
-          "title": "C 语言-TP312C",
-          "children": [
-            {
-              "path": "c-primer-plus-6e-zh",
-              "title": "C Primer Plus(第6版·中文版)",
-              "children": []
-            }
-          ]
-        },
-        {
-          "path": "cpp",
-          "title": "C++ 语言-TP312C++",
-          "children": [
-            {
-              "path": "cpp-primer-plus-6e-zh",
-              "title": "C++ Primer Plus(第6版·中文版)",
-              "children": []
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "path": "data-processing",
-      "title": "数据处理-TP274",
-      "children": [
-        {
-          "path": "designing-data-intensive-applications-2e",
-          "title": "Designing Data-Intensive Applications(第2版)",
-          "children": []
-        }
-      ]
-    }
-  ]
+  "books": []
 }

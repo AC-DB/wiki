@@ -3,11 +3,9 @@ import Search from '@astrojs/starlight/components/Search.astro';
 import SiteTitle from '@astrojs/starlight/components/SiteTitle.astro';
 import ReadingSettings from '../reading/ReadingSettings.astro';
 
-// 顶栏的三个主导航入口
+// 当前顶栏主导航只保留文章入口
 const navigation = [
 	{ label: '文章', href: '/articles/' },
-	{ label: '书籍', href: '/books/' },
-	{ label: '分类', href: '/categories/' },
 ];
 
 // 当前网址，用来判断哪个入口处于激活状态

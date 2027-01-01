@@ -1,6 +1,6 @@
 ---
 title: ATSUKO 知识库
-description: 整理可追溯来源的文章、书籍与学习资料。
+description: 整理可追溯来源的文章与学习资料。
 template: splash
 
 # 首页是入口页，不参与文档顺序分页
@@ -13,9 +13,6 @@ hero:
     - text: 浏览文章
       link: /articles/
       icon: right-arrow
-    - text: 查看书籍
-      link: /books/
-      variant: minimal
     - text: 全部分类
       link: /categories/
       variant: minimal
@@ -32,14 +29,9 @@ import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 		description="按专题整理学习笔记、真题资料和知识条目。"
 	/>
 	<LinkCard
-		title="书籍"
-		href="/books/"
-		description="整理教材、专著与文献的版本信息和使用说明。"
-	/>
-	<LinkCard
 		title="分类"
 		href="/categories/"
-		description="从文章分类和书籍分类快速找到需要的内容。"
+		description="从文章分类快速找到需要的内容。"
 	/>
 </CardGrid>
 
