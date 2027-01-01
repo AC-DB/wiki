@@ -1,7 +1,9 @@
 ---
 import WikiSidebarBranch from "./WikiSidebarBranch.astro";
-import { getWikiCategoryTree } from "../../lib/wiki/content-tree";
-import type { WikiSection } from "../../lib/wiki/taxonomy";
+import {
+	getWikiCategoryTree,
+	type WikiSection,
+} from "../../lib/wiki/content-tree";
 
 const pathname = Astro.url.pathname;
 
@@ -23,9 +25,14 @@ const section = getSection();
 // 只加载当前板块的分类树
 const categories = section === null ? [] : await getWikiCategoryTree(section);
 
-// 根部分类只显示可见项，并按 order 排序
-// 只过滤不可见项，保留 wiki-taxonomy.json 中的数组顺序
-const visibleCategories = categories.filter((category) => category.visible);
+// 顶层分类按 index frontmatter 的 sidebar.order 排序
+const visibleCategories = [...categories]
+	.filter((category) => category.visible)
+	.sort(
+		(a, b) =>
+			a.order - b.order ||
+			a.title.localeCompare(b.title, "zh-CN")
+	);
 
 const isSectionHome =
 	section !== null && pathname.replace(/\/+$/, "") === `/${section}`;

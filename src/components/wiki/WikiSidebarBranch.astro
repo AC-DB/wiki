@@ -1,6 +1,8 @@
 ---
-import type { WikiCategoryNode } from '../../lib/wiki/content-tree';
-import type { WikiSection } from '../../lib/wiki/taxonomy';
+import type {
+	WikiCategoryNode,
+	WikiSection,
+} from '../../lib/wiki/content-tree';
 
 interface Props {
 	node: WikiCategoryNode;
@@ -38,20 +40,29 @@ function containsCurrent(category: WikiCategoryNode): boolean {
 // 当前页面所在路径全部默认展开
 const branchContainsCurrent = containsCurrent(node);
 
-// 子分类直接采用 JSON children 的数组顺序
-// 直属文章仍按 frontmatter 的 sidebar.order 排列
+// 子分类和直属内容统一按 frontmatter 的 sidebar.order 排序
 const children = [
 	...node.children
 		.filter((child) => child.visible)
 		.map((child) => ({
 			kind: 'category' as const,
+			order: child.order,
+			title: child.title,
 			child,
 		})),
 	...node.items.map((item) => ({
 		kind: 'item' as const,
+		order: item.order,
+		title: item.title,
 		item,
 	})),
-];
+].sort((a, b) => {
+	if (a.order !== b.order) return a.order - b.order;
+	if (a.title !== b.title) return a.title.localeCompare(b.title, 'zh-CN');
+
+	// 排序值相同时分类放在直属内容前面
+	return a.kind === b.kind ? 0 : a.kind === 'category' ? -1 : 1;
+});
 const hasChildren = children.length > 0;
 
 // 生成稳定的折叠区域 id

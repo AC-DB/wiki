@@ -1,154 +1,172 @@
 import { getCollection } from 'astro:content';
-import {
-    getWikiTaxonomy,
-    type WikiCategory,
-    type WikiSection,
-} from './taxonomy';
+
+export type WikiSection = 'articles' | 'books';
 
 export interface WikiEntry {
-    title: string;
-    href: string;
-    order: number;
+	title: string;
+	href: string;
+	order: number;
 }
 
 export interface WikiCategoryNode {
-    path: string;
-    title: string;
-    href: string | null;
-    items: WikiEntry[];
-    children: WikiCategoryNode[];
-    totalCount: number;
+	path: string;
+	title: string;
+	order: number;
+	href: string | null;
+	items: WikiEntry[];
+	children: WikiCategoryNode[];
+	totalCount: number;
+	visible: boolean;
+}
 
-    // 当前分类是否应该出现在公开界面中
-    visible: boolean;
+interface MutableCategory {
+	id: string;
+	path: string;
+	title: string;
+	order: number;
+	href: string;
+	items: WikiEntry[];
+	children: Map<string, MutableCategory>;
+}
+
+const INDEX_FILE_PATTERN = /^index\.(md|mdx|mdoc)$/i;
+const LAST_ORDER = Number.MAX_SAFE_INTEGER;
+
+function isIndexFile(filePath: string | undefined): boolean {
+	if (!filePath) return false;
+
+	const fileName =
+		filePath.replace(/\\/g, '/').split('/').pop() ?? '';
+
+	return INDEX_FILE_PATTERN.test(fileName);
+}
+
+function getParentId(id: string): string {
+	const slashIndex = id.lastIndexOf('/');
+	return slashIndex >= 0 ? id.slice(0, slashIndex) : '';
+}
+
+function getPathSegment(id: string): string {
+	const slashIndex = id.lastIndexOf('/');
+	return slashIndex >= 0 ? id.slice(slashIndex + 1) : id;
+}
+
+function getOrder(data: {
+	sidebar?: { order?: number };
+}): number {
+	return data.sidebar?.order ?? LAST_ORDER;
+}
+
+function compareOrdered(
+	a: { order: number; title: string; href: string | null },
+	b: { order: number; title: string; href: string | null }
+): number {
+	if (a.order !== b.order) return a.order - b.order;
+
+	const titleResult = a.title.localeCompare(b.title, 'zh-CN');
+	if (titleResult !== 0) return titleResult;
+
+	return (a.href ?? '').localeCompare(b.href ?? '');
 }
 
 export async function getWikiCategoryTree(
-    section: WikiSection
+	section: WikiSection
 ): Promise<WikiCategoryNode[]> {
-    const docs = await getCollection('docs', ({ id }) =>
-        id.startsWith(`${section}/`)
-    );
+	const docs = await getCollection(
+		'docs',
+		({ id }) => id === section || id.startsWith(section + '/')
+	);
 
-    // 当前板块的原始分类配置
-    const categories = getWikiTaxonomy(section);
+	const categories = new Map<string, MutableCategory>();
+	const contentEntries = [];
 
-    // 收集所有已经登记的分类 ID，同时检查 JSON 本身是否有重复项
-    const categoryIds = new Set<string>();
+	for (const entry of docs) {
+		// 板块根目录的 index 是板块首页，不属于分类节点
+		if (entry.id === section) continue;
 
-    function collectCategoryIds(
-        nodes: WikiCategory[],
-        parentPath = ''
-    ): void {
-        // 只在同一个父分类下检查重复 path
-        const siblingPaths = new Set<string>();
+		if (isIndexFile(entry.filePath)) {
+			categories.set(entry.id, {
+				id: entry.id,
+				path: getPathSegment(entry.id),
+				title: entry.data.title,
+				order: getOrder(entry.data),
+				href: '/' + entry.id + '/',
+				items: [],
+				children: new Map(),
+			});
+		} else {
+			contentEntries.push(entry);
+		}
+	}
 
-        for (const node of nodes) {
-            // path 只能是当前层级的单个片段，不能包含斜杠
-            if (!node.path || node.path.includes('/')) {
-                throw new Error(
-                    `[wiki] 分类 path 必须是非空目录名: "${node.path}"`
-                );
-            }
+	// 普通内容直接挂在所在目录的分类 index 上
+	for (const entry of contentEntries) {
+		const parentId = getParentId(entry.id);
+		const parent = categories.get(parentId);
 
-            if (siblingPaths.has(node.path)) {
-                throw new Error(
-                    `[wiki] 同一父分类下存在重复 path: "${node.path}"`
-                );
-            }
+		if (!parent) {
+			throw new Error(
+				'[wiki] 内容 "' +
+					entry.id +
+					'" 所在目录缺少 index.md 或 index.mdx'
+			);
+		}
 
-            // 记录当前父级中已经出现的 path
-            siblingPaths.add(node.path);
+		parent.items.push({
+			title: entry.data.title,
+			href: '/' + entry.id + '/',
+			order: getOrder(entry.data),
+		});
+	}
 
-            const fullPath = parentPath
-                ? `${parentPath}/${node.path}`
-                : node.path;
+	// 把分类 index 按目录层级连接成树
+	const roots: MutableCategory[] = [];
 
-            const categoryId = `${section}/${fullPath}`;
+	for (const category of categories.values()) {
+		const parentId = getParentId(category.id);
 
-            categoryIds.add(categoryId);
+		if (parentId === section) {
+			roots.push(category);
+			continue;
+		}
 
-            // 继续登记子分类
-            collectCategoryIds(node.children, fullPath);
-        }
-    }
+		const parent = categories.get(parentId);
+		if (!parent) {
+			throw new Error(
+				'[wiki] 分类目录 "' +
+					parentId +
+					'" 缺少 index.md 或 index.mdx'
+			);
+		}
 
-    collectCategoryIds(categories);
+		parent.children.set(category.path, category);
+	}
 
-    // 每篇普通文档的父目录必须是已经登记的分类
-    for (const entry of docs) {
-        // 与分类节点 ID 相同的是分类首页 index.md
-        if (categoryIds.has(entry.id)) continue;
+	function finish(category: MutableCategory): WikiCategoryNode {
+		const children = [...category.children.values()]
+			.map(finish)
+			.sort(compareOrdered);
 
-        // 去掉最后的文件名，得到所属分类 ID
-        const slashIndex = entry.id.lastIndexOf('/');
-        const parentId =
-            slashIndex >= 0 ? entry.id.slice(0, slashIndex) : '';
+		const items = [...category.items].sort(compareOrdered);
 
-        if (!categoryIds.has(parentId)) {
-            throw new Error(
-                `[wiki] 文档 "${entry.id}" 所属分类 "${parentId}" 未在 wiki-taxonomy.json 中登记`
-            );
-        }
-    }
+		const totalCount =
+			items.length +
+			children.reduce(
+				(total, child) => total + child.totalCount,
+				0
+			);
 
-    function build(
-        categories: WikiCategory[],
-        parentPath = ''
-    ): WikiCategoryNode[] {
-        return categories.map((category) => {
-            const fullPath = parentPath
-                ? `${parentPath}/${category.path}`
-                : category.path;
+		return {
+			path: category.path,
+			title: category.title,
+			order: category.order,
+			href: category.href,
+			items,
+			children,
+			totalCount,
+			visible: true,
+		};
+	}
 
-            const categoryId = `${section}/${fullPath}`;
-            const prefix = `${categoryId}/`;
-
-            const hasHomepage = docs.some((entry) => entry.id === categoryId);
-
-            const items = docs
-                // 排除整个分类树中的所有分类首页
-                // 例如 2025/index.mdx 属于分类节点，不是普通文章
-                .filter((entry) => !categoryIds.has(entry.id))
-                .filter((entry) => entry.id.startsWith(prefix))
-                .filter(
-                    (entry) => !entry.id.slice(prefix.length).includes('/')
-                )
-                .map((entry) => ({
-                    title: entry.data.title,
-                    href: `/${entry.id}/`,
-                    order:
-                        entry.data.sidebar?.order ??
-                        Number.MAX_SAFE_INTEGER,
-                }))
-                .sort((a, b) => a.order - b.order);
-
-            const children = build(category.children, fullPath);
-
-            const totalCount =
-                items.length +
-                children.reduce(
-                    (total, child) => total + child.totalCount,
-                    0
-                );
-
-            // 有首页、有直属内容，或者至少有一个可见子分类时，当前分类才显示
-            const visible =
-                hasHomepage ||
-                items.length > 0 ||
-                children.some((child) => child.visible);
-
-            return {
-                path: category.path,
-                title: category.title,
-                href: hasHomepage ? `/${categoryId}/` : null,
-                items,
-                children,
-                totalCount,
-                visible,
-            };
-        });
-    }
-
-    return build(categories);
+	return roots.map(finish).sort(compareOrdered);
 }

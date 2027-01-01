@@ -3,9 +3,10 @@ import Search from '@astrojs/starlight/components/Search.astro';
 import SiteTitle from '@astrojs/starlight/components/SiteTitle.astro';
 import ReadingSettings from '../reading/ReadingSettings.astro';
 
-// 当前顶栏主导航只保留文章入口
+// 顶栏主导航入口
 const navigation = [
 	{ label: '文章', href: '/articles/' },
+	{ label: '分类', href: '/categories/' },
 ];
 
 // 当前网址，用来判断哪个入口处于激活状态
@@ -104,11 +105,12 @@ function isActive(href: string): boolean {
 		border-bottom-color: currentColor;
 	}
 
-	/* 让搜索框占据顶栏剩余空间 */
+	/* 搜索区域占据剩余空间，但搜索按钮靠右排列 */
 	.search-wrapper {
 		display: flex;
 		flex: 1;
 		min-width: 0;
+		justify-content: flex-end;
 	}
 
 	.right-group {
@@ -161,8 +163,8 @@ function isActive(href: string): boolean {
 		color: var(--sl-color-text-accent);
 	}
 
-	/* 窄屏隐藏桌面导航，显示折叠菜单 */
-	@media (max-width: 56rem) {
+	/* 手机宽度才收起桌面导航；常见窗口宽度始终显示文章和分类 */
+	@media (max-width: 40rem) {
 		.primary-nav {
 			display: none;
 		}
